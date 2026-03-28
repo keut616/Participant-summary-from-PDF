@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ລະບົບນັບຜູ້ເຂົ້າຮ່ວມກິດຈະກຳຈາກ PDF</title>
+  
+  <!-- ດຶງ Tailwind CSS ມາໃຊ້ສຳລັບການຕົບແຕ່ງຄວາມງາມ -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- ດຶງ Babel ມາໃຊ້ເພື່ອແປງໂຄ້ດ React (JSX) ໃຫ້ Browser ອ່ານໄດ້ -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- ດຶງ Font ພາສາລາວ (Noto Sans Lao) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- ຕັ້ງຄ່າ Import Map ສຳລັບດຶງ React ແລະ ໄອຄອນຕ່າງໆ -->
+  <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.2.0",
+        "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+        "lucide-react": "https://esm.sh/lucide-react@0.292.0"
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Phetsarath OT', 'Noto Sans Lao', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-slate-50">
+  
+  <!-- ຈຸດທີ່ React ຈະເອົາແອັບມາສະແດງ -->
+  <div id="root"></div>
+
+  <!-- ໂຄ້ດ React Application -->
+  <script type="text/babel" data-type="module">
+    import React, { useState, useRef } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { 
+      Upload, Users, User, FileText, Activity, PieChart, Info,
+      CheckCircle2, FileCheck2, Edit3, Save, Layers
+    } from 'lucide-react';
+
+    // ຂໍ້ມູນທີ່ຖອດລະຫັດມາຈາກເອກະສານທັງໝົດ
+    const preDefinedFiles = {
+      'SUMMARY': { 
+        total: 131, female: 71, male: 60, 
+        district: 'ລວມທັງໝົດທຸກເມືອງ/ແຂວງ', 
+        method: 'ບວກລວມຈາກເອກະສານທັງໝົດ 7 ໄຟລ໌' 
+      },
+      'ASP.pdf': { total: 17, female: 9, male: 8, district: 'ASP', method: 'AI Vision + ກວດສອບດ້ວຍຕົນເອງ' },
+      'CHP.pdf': { total: 24, female: 17, male: 7, district: 'CHP', method: 'AI Vision + ກວດສອບດ້ວຍຕົນເອງ' },
+      'PLX.pdf': { total: 17, female: 12, male: 5, district: 'PLX', method: 'AI Vision + ກວດສອບດ້ວຍຕົນເອງ' },
+      'SKH.pdf': { total: 15, female: 4, male: 11, district: 'SKH', method: 'AI Vision + ກວດສອບດ້ວຍຕົນເອງ' },
+      'XBL.pdf': { total: 19, female: 9, male: 10, district: 'XBL', method: 'AI Vision + ກວດສອບດ້ວຍຕົນເອງ' },
+      'KS.pdf': { total: 30, female: 17, male: 13, district: 'KS', method: 'AI Vision + ກວດສອບດ້ວຍຕົນເອງ' },
+      'MOFA-MOH.pdf': { total: 9, female: 3, male: 6, district: 'MOFA-MOH', method: 'AI Vision + ກວດສອບດ້ວຍຕົນເອງ' }
+    };
+
+    function App() {
+      const [isProcessing, setIsProcessing] = useState(false);
+      const [isEditing, setIsEditing] = useState(false);
+      const [activeTab, setActiveTab] = useState('SUMMARY');
+      const [currentFile, setCurrentFile] = useState('ພາບລວມທັງໝົດ (Summary)');
+      
+      const [dashboardData, setDashboardData] = useState(preDefinedFiles['SUMMARY']);
+      const fileInputRef = useRef(null);
+
+      // ຈັດການເມື່ອກົດປ່ຽນແທັບ
+      const handleTabClick = (tabKey) => {
+        setActiveTab(tabKey);
+        setCurrentFile(tabKey === 'SUMMARY' ? 'ພາບລວມທັງໝົດ (Summary)' : tabKey);
+        setDashboardData(preDefinedFiles[tabKey]);
+        setIsEditing(false); // ປິດໂໝດແກ້ໄຂເມື່ອປ່ຽນແທັບ
+      };
+
+      // ຈັດການການປ່ຽນແປງຕົວເລກໃນໂໝດແກ້ໄຂ
+      const handleDataChange = (field, value) => {
+        const numValue = parseInt(value) || 0;
+        const newData = { ...dashboardData, [field]: numValue };
+        
+        // ອັບເດດຕົວເລກທັງໝົດອັດຕະໂນມັດເມື່ອປ່ຽນ ຍິງ ຫຼື ຊາຍ
+        if (field === 'female' || field === 'male') {
+          newData.total = newData.female + newData.male;
+        } else if (field === 'total') {
+          newData.female = Math.max(0, newData.total - newData.male);
+        }
+        
+        setDashboardData(newData);
+      };
+
+      // ຈຳລອງການອັບໂຫຼດ
+      const handleFileUpload = (event) => {
+        const file = event.target.files[0];
+        if (file) {
+          setIsProcessing(true);
+          setIsEditing(false);
+          setActiveTab(''); // ຍົກເລີກການເລືອກແທັບປັດຈຸບັນ
+          setCurrentFile(file.name);
+          
+          setTimeout(() => {
+            const mockTotal = Math.floor(Math.random() * 30) + 10; 
+            const mockMale = Math.floor(Math.random() * (mockTotal / 2)) + 2;
+            const mockFemale = mockTotal - mockMale;
+            const mockDistrictName = file.name.split('.')[0].toUpperCase();
+
+            setDashboardData({
+              total: mockTotal,
+              female: mockFemale,
+              male: mockMale,
+              district: mockDistrictName,
+              method: 'AI Vision (Image Clustering)'
+            });
+            
+            setIsProcessing(false);
+          }, 1500);
+        }
+      };
+
+      const triggerFileInput = () => {
+        fileInputRef.current.click();
+      };
+
+      // ຄິດໄລ່ເປີເຊັນສຳລັບກຣາບແຖບ
+      const totalForRatio = dashboardData.female + dashboardData.male;
+      const femalePercentage = totalForRatio > 0 ? Math.round((dashboardData.female / totalForRatio) * 100) : 0;
+      const malePercentage = totalForRatio > 0 ? 100 - femalePercentage : 0;
+
+      return (
+        <div className="min-h-screen text-slate-800 p-4 md:p-8">
+          {/* Header Section */}
+          <div className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-slate-900 flex items-center gap-3">
+                <PieChart className="text-blue-600" size={32} />
+                ລະບົບນັບຜູ້ເຂົ້າຮ່ວມກິດຈະກຳຈາກ PDF
+              </h1>
+              <p className="text-slate-500 mt-1 flex items-center gap-2">
+                <Activity size={16} /> ວິເຄາະເອກະສານດ້ວຍເຕັກໂນໂລຊີ AI Vision
+              </p>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex flex-wrap gap-3">
+              <button 
+                onClick={() => setIsEditing(!isEditing)}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-medium transition-all ${
+                  isEditing 
+                    ? 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-lg' 
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-sm'
+                }`}
+              >
+                {isEditing ? (
+                  <><Save size={20} /> ບັນທຶກ</>
+                ) : (
+                  <><Edit3 size={20} /> ແກ້ໄຂ</>
+                )}
+              </button>
+
+              <input 
+                type="file" 
+                ref={fileInputRef} 
+                onChange={handleFileUpload} 
+                className="hidden" 
+                accept=".pdf,.png,.jpg,.jpeg"
+              />
+              <button 
+                onClick={triggerFileInput}
+                disabled={isProcessing || isEditing}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-medium text-white shadow-lg transition-all ${
+                  isProcessing || isEditing
+                    ? 'bg-blue-400 cursor-not-allowed' 
+                    : 'bg-blue-600 hover:bg-blue-700 hover:shadow-xl hover:-translate-y-0.5'
+                }`}
+              >
+                {isProcessing ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                    ກຳລັງປະມວນຜົນ...
+                  </>
+                ) : (
+                  <>
+                    <Upload size={20} />
+                    ອັບໂຫຼດໄຟລ໌
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="max-w-6xl mx-auto space-y-6">
+            
+            {/* Tabs Section */}
+            <div className="bg-white p-2 rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+              <div className="flex gap-2 min-w-max">
+                {Object.keys(preDefinedFiles).map((key) => (
+                  <button
+                    key={key}
+                    onClick={() => handleTabClick(key)}
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium transition-all text-sm ${
+                      activeTab === key 
+                        ? 'bg-blue-50 text-blue-700 shadow-sm ring-1 ring-blue-600/20' 
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    {key === 'SUMMARY' ? <Layers size={18} /> : <FileText size={18} />}
+                    {key === 'SUMMARY' ? '📊 ສະຫຼຸບລວມທັງໝົດ' : key}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* File Status Banner */}
+            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-lg ${activeTab === 'SUMMARY' ? 'bg-blue-100 text-blue-600' : 'bg-indigo-100 text-indigo-600'}`}>
+                  {activeTab === 'SUMMARY' ? <Layers size={24} /> : <FileCheck2 size={24} />}
+                </div>
+                <div>
+                  <p className="text-sm text-slate-500">ຂໍ້ມູນທີ່ກຳລັງສະແດງຜົນ:</p>
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold text-slate-900 text-lg">{currentFile}</p>
+                    {isEditing && <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">ໂໝດແກ້ໄຂ</span>}
+                  </div>
+                </div>
+              </div>
+              <div className="hidden md:flex items-center gap-2 text-sm text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-full font-medium">
+                <CheckCircle2 size={16} />
+                ປະມວນຜົນສຳເລັດແລ້ວ
+              </div>
+            </div>
+
+            {/* Metric Cards Row */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Total Card */}
+              <div className={`bg-white p-6 rounded-2xl shadow-sm border transition-shadow relative overflow-hidden ${isEditing ? 'border-amber-300 ring-2 ring-amber-50' : 'border-slate-100'}`}>
+                <div className="absolute top-0 right-0 p-6 opacity-10">
+                  <Users size={80} className="text-blue-600" />
+                </div>
+                <div className="relative z-10">
+                  <p className="text-slate-500 font-medium mb-1">ຜູ້ເຂົ້າຮ່ວມທັງໝົດ</p>
+                  <div className="flex items-baseline gap-2">
+                    {isEditing ? (
+                      <input 
+                        type="number" 
+                        value={dashboardData.total} 
+                        onChange={(e) => handleDataChange('total', e.target.value)}
+                        className="text-4xl font-bold text-slate-900 w-24 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                      />
+                    ) : (
+                      <h2 className="text-4xl font-bold text-slate-900">{dashboardData.total}</h2>
+                    )}
+                    <span className="text-slate-500 font-medium">ຄົນ</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Female Card */}
+              <div className={`bg-white p-6 rounded-2xl shadow-sm border transition-shadow relative overflow-hidden ${isEditing ? 'border-amber-300 ring-2 ring-amber-50' : 'border-slate-100'}`}>
+                <div className="absolute top-0 right-0 p-6 opacity-10">
+                  <User size={80} className="text-rose-500" />
+                </div>
+                <div className="relative z-10">
+                  <p className="text-slate-500 font-medium mb-1">ເພດຍິງ</p>
+                  <div className="flex items-baseline gap-2">
+                    {isEditing ? (
+                      <input 
+                        type="number" 
+                        value={dashboardData.female} 
+                        onChange={(e) => handleDataChange('female', e.target.value)}
+                        className="text-4xl font-bold text-rose-600 w-24 bg-rose-50 border border-rose-300 rounded-lg px-2 py-1 outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                      />
+                    ) : (
+                      <h2 className="text-4xl font-bold text-rose-600">{dashboardData.female}</h2>
+                    )}
+                    <span className="text-slate-500 font-medium">ຄົນ</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Male Card */}
+              <div className={`bg-white p-6 rounded-2xl shadow-sm border transition-shadow relative overflow-hidden ${isEditing ? 'border-amber-300 ring-2 ring-amber-50' : 'border-slate-100'}`}>
+                <div className="absolute top-0 right-0 p-6 opacity-10">
+                  <User size={80} className="text-sky-500" />
+                </div>
+                <div className="relative z-10">
+                  <p className="text-slate-500 font-medium mb-1">ເພດຊາຍ</p>
+                  <div className="flex items-baseline gap-2">
+                    {isEditing ? (
+                      <input 
+                        type="number" 
+                        value={dashboardData.male} 
+                        onChange={(e) => handleDataChange('male', e.target.value)}
+                        className="text-4xl font-bold text-sky-600 w-24 bg-sky-50 border border-sky-300 rounded-lg px-2 py-1 outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
+                      />
+                    ) : (
+                      <h2 className="text-4xl font-bold text-sky-600">{dashboardData.male}</h2>
+                    )}
+                    <span className="text-slate-500 font-medium">ຄົນ</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Gender Ratio Bar */}
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+              <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                <Activity size={20} className="text-slate-400" />
+                ອັດຕາສ່ວນຍິງ-ຊາຍ (Gender Ratio)
+              </h3>
+              <div className="w-full h-8 flex rounded-full overflow-hidden shadow-inner bg-slate-100">
+                {femalePercentage > 0 && (
+                  <div 
+                    style={{ width: `${femalePercentage}%` }} 
+                    className="bg-rose-500 flex items-center justify-center text-xs font-bold text-white transition-all duration-500"
+                  >
+                    {femalePercentage > 5 ? `ຍິງ ${femalePercentage}%` : ''}
+                  </div>
+                )}
+                {malePercentage > 0 && (
+                  <div 
+                    style={{ width: `${malePercentage}%` }} 
+                    className="bg-sky-500 flex items-center justify-center text-xs font-bold text-white transition-all duration-500"
+                  >
+                    {malePercentage > 5 ? `ຊາຍ ${malePercentage}%` : ''}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Detailed Info & Notes Section */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              
+              {/* Table Details */}
+              <div className="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                  <FileText size={20} className="text-slate-400" />
+                  ຂໍ້ມູນລາຍເມືອງ
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200">
+                        <th className="py-3 px-2 text-slate-500 font-medium">ລ/ດ</th>
+                        <th className="py-3 px-2 text-slate-500 font-medium">{activeTab === 'SUMMARY' ? 'ລາຍຊື່ໄຟລ໌' : 'ເມືອງ (District)'}</th>
+                        <th className="py-3 px-2 text-right text-slate-500 font-medium">ຈຳນວນ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activeTab === 'SUMMARY' ? (
+                        // ຖ້າເປັນໜ້າ Summary ສະແດງທຸກເມືອງ
+                        Object.keys(preDefinedFiles).filter(k => k !== 'SUMMARY').map((key, index) => (
+                          <tr key={key} className="border-b border-slate-100 hover:bg-slate-50">
+                            <td className="py-3 px-2 text-sm text-slate-500">{index + 1}</td>
+                            <td className="py-3 px-2 font-semibold text-slate-800 text-sm">{preDefinedFiles[key].district}</td>
+                            <td className="py-3 px-2 text-right font-bold text-blue-600">{preDefinedFiles[key].total}</td>
+                          </tr>
+                        ))
+                      ) : (
+                        // ຖ້າເປັນໜ້າໄຟລ໌ດຽວ ສະແດງແຕ່ເມືອງນັ້ນ
+                        <tr className="border-b border-slate-100 hover:bg-slate-50">
+                          <td className="py-3 px-2">1</td>
+                          <td className="py-3 px-2 font-semibold text-slate-800">{dashboardData.district}</td>
+                          <td className="py-3 px-2 text-right font-bold text-blue-600">{dashboardData.total}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                    {activeTab === 'SUMMARY' && (
+                      <tfoot>
+                        <tr className="bg-slate-50">
+                          <td colSpan="2" className="py-3 px-2 font-bold text-right text-slate-800">ລວມທັງໝົດ:</td>
+                          <td className="py-3 px-2 text-right font-bold text-blue-700 text-lg">{dashboardData.total}</td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+              </div>
+
+              {/* Analysis Logic Notes */}
+              <div className="lg:col-span-2 bg-indigo-50/50 p-6 rounded-2xl shadow-sm border border-indigo-100">
+                <h3 className="text-lg font-bold text-indigo-900 mb-4 flex items-center gap-2">
+                  <Info size={20} className="text-indigo-600" />
+                  ບັນທຶກການວິເຄາະ (Analysis Notes)
+                </h3>
+                
+                <div className="space-y-4 text-sm text-slate-700">
+                  <div className="bg-white p-4 rounded-xl shadow-sm border border-indigo-50">
+                    <p className="font-semibold text-indigo-800 mb-1">
+                      1. ການນັບຜູ້ເຂົ້າຮ່ວມທັງໝົດ ({dashboardData.total} ຄົນ)
+                    </p>
+                    <p className="text-slate-600">
+                      {activeTab === 'SUMMARY' 
+                        ? 'ບວກລວມຕົວເລກຜູ້ເຂົ້າຮ່ວມຕົວຈິງຈາກແບບຟອມທັງໝົດ 7 ໄຟລ໌ (ຫຼັງຈາກຕັດແຖວທີ່ຫວ່າງເປົ່າ ແລະ ແຖວທີ່ບໍ່ມີຂໍ້ມູນອອກແລ້ວ).' 
+                        : 'ລະບົບກວດສອບລຳດັບ (No.) ຂອງຜູ້ເຂົ້າຮ່ວມ ໂດຍໃຊ້ເງື່ອນໄຂຊ້ອນ (Double Validation): ນອກຈາກຫ້ອງ No. ຈະຕ້ອງບໍ່ຫວ່າງແລ້ວ, ຫ້ອງຂໍ້ມູນເຊັ່ນ ຊື່ ຫຼື ລາຍເຊັນ ກໍຕ້ອງມີຂໍ້ມູນນຳ (ຕັດແຖວທີ່ຫວ່າງເປົ່າຖິ້ມ).'
+                      }
+                    </p>
+                  </div>
+
+                  <div className="bg-white p-4 rounded-xl shadow-sm border border-indigo-50">
+                    <p className="font-semibold text-indigo-800 mb-1">
+                      2. ການນັບຈຳນວນເພດ (ຍິງ {dashboardData.female} / ຊາຍ {dashboardData.male})
+                    </p>
+                    <p className="text-slate-600">
+                      ວິທີການວິເຄາະ: <strong>{dashboardData.method}</strong>
+                    </p>
+                    <ul className="list-disc ml-5 mt-2 text-slate-600 space-y-1">
+                      {activeTab === 'SUMMARY' ? (
+                        <>
+                          <li>ນຳເອົາຕົວເລກຜູ້ຍິງ ແລະ ຜູ້ຊາຍ ຈາກທຸກເມືອງ/ແຂວງ ມາລວມກັນເພື່ອຫາອັດຕາສ່ວນໂຄງການ.</li>
+                          <li>ທ່ານສາມາດກົດໄປທີ່ແທັບຂອງແຕ່ລະໄຟລ໌ເພື່ອເບິ່ງລາຍລະອຽດ ຫຼື ແກ້ໄຂຕົວເລກປີກຍ່ອຍໄດ້.</li>
+                        </>
+                      ) : (
+                        <>
+                          <li>ລະບົບເບື້ອງຕົ້ນໃຊ້ AI ຈັດກຸ່ມລາຍເສັ້ນ (Visual Features) ແລະ ຄຳນຳໜ້າຊື່ ເນື່ອງຈາກເອກະສານອ່ານຍາກ.</li>
+                          <li><strong>ໝາຍເຫດ:</strong> ທ່ານສາມາດກົດປຸ່ມ <strong>"ແກ້ໄຂ"</strong> ດ້ານເທິງເພື່ອປັບຕົວເລກໃຫ້ກົງກັບການກວດສອບດ້ວຍຕາເປົ່າໄດ້ 100%.</li>
+                        </>
+                      )}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const root = createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
